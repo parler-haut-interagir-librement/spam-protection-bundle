@@ -26,7 +26,7 @@
         "ext-sodium": "*",
         "phil/bot-detection-bundle": "^0.1@dev",
         "phil/rate-limit": "^0.1.1@dev",
-        "phil/spam-protection": "^0.1@dev",
+        "phil/spam-protection": "^0.1.2@dev",
         "psr/cache": "^3.0",
         "psr/clock": "^1.0",
         "psr/log": "^3.0",

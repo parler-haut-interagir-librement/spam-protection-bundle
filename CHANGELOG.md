@@ -4,6 +4,13 @@ All notable changes to `phil/spam-protection-bundle` will be documented in this 
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.3.2-alpha - 2026-12-01
+
+### Security
+
+- Requires `phil/spam-protection` 0.1.2-alpha, which signs a token under a key HKDF derives from the secret, no longer
+  under the secret itself; earlier versions are no longer accepted.
+
 ## 0.3.1-alpha - 2026-11-24
 
 ### Changed
@@ -15,6 +22,9 @@ Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) princi
 
 - `CacheUsedTokens` no longer puts the nonce in clear in the key of its lock or of its cache item: both use the SHA-256
   of the nonce, so a lock store or a shared pool that logs or lists its keys never sees a token's nonce.
+- The key a client's submissions are counted by was the HMAC of its network under the secret itself,
+  `%kernel.secret%` by default, the same hash other bundles kept for the same address. `ClientKey` derives its key by
+  HKDF-SHA256 under `phil_spam_protection.client_key` (`ClientKey::USAGE`). The counts start again at the update.
 
 ## 0.3.0-alpha - 2026-11-20
 
