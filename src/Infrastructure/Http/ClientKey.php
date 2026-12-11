@@ -15,6 +15,9 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * whole `/64` and can pick a new address in it for each request, so an IPv6 address counts as its `/64`: rotating
  * inside it does not escape the rate limit. An IPv4 address written as IPv6 (`::ffff:203.0.113.7`) counts as the
  * IPv4 address it carries.
+ *
+ * **A rotation keeps the counts.** The active secret keys the hash a submission is counted by; the secrets it
+ * replaced give the hashes the same client was counted by before, whose counts add to the new one.
  */
 final readonly class ClientKey
 {
@@ -24,6 +27,9 @@ final readonly class ClientKey
     /** The key of this usage alone: no other usage of the same secret gives the same hash. */
     private string $key;
 
+    /** @var list<string> the keys of the secrets the active one replaced */
+    private array $formerKeys;
+
     /** The twelve leading bytes of an IPv4 address mapped into IPv6. */
     private const string IPV4_MAPPED_PREFIX = "\0\0\0\0\0\0\0\0\0\0\xff\xff";
 
@@ -31,8 +37,11 @@ final readonly class ClientKey
         private RequestStack $requests,
         #[SensitiveParameter]
         string $secret,
+        #[SensitiveParameter]
+        string ...$previous,
     ) {
-        $this->key = hash_hkdf('sha256', $secret, 32, self::USAGE);
+        $this->key = $this->derive($secret);
+        $this->formerKeys = array_values(array_map($this->derive(...), $previous));
     }
 
     /**
@@ -43,6 +52,25 @@ final readonly class ClientKey
         $address = $this->requests->getCurrentRequest()?->getClientIp();
 
         return null === $address ? null : hash_hmac('sha256', self::network($address), $this->key);
+    }
+
+    /**
+     * The keys the current request's client had under the secrets the active one replaced, newest first; empty outside
+     * a request, without an address or without a former secret.
+     *
+     * @return list<string>
+     */
+    public function former(): array
+    {
+        $address = $this->requests->getCurrentRequest()?->getClientIp();
+
+        if (null === $address) {
+            return [];
+        }
+
+        $network = self::network($address);
+
+        return array_map(static fn (string $key): string => hash_hmac('sha256', $network, $key), $this->formerKeys);
     }
 
     /**
@@ -68,5 +96,10 @@ final readonly class ClientKey
         }
 
         return 4 === \strlen($packed) ? $network : $network.'/64';
+    }
+
+    private function derive(#[SensitiveParameter] string $secret): string
+    {
+        return hash_hkdf('sha256', $secret, 32, self::USAGE);
     }
 }

@@ -43,6 +43,7 @@ final readonly class SubmissionInspector
      * The inspector of a configuration, its policies built from plain values.
      *
      * @param list<string> $forbiddenTerms
+     * @param list<string> $previousSecrets the secrets the active one replaced, which still read the tokens signed under them
      */
     public static function configured(
         #[SensitiveParameter]
@@ -57,9 +58,11 @@ final readonly class SubmissionInspector
         bool $detectGibberish,
         ?SubmissionRateLimiter $rateLimiter = null,
         ?int $maximumLength = ContentRules::DEFAULT_MAXIMUM_LENGTH,
+        #[SensitiveParameter]
+        array $previousSecrets = [],
     ): self {
         return new self(
-            new TokenCodec($secret),
+            new TokenCodec($secret, ...$previousSecrets),
             $clock,
             $usedTokens,
             new TimingPolicy($minimumSeconds, $maximumSeconds),
@@ -90,7 +93,7 @@ final readonly class SubmissionInspector
             $inspection = $inspection->with(...$this->content->inspect($text));
         }
 
-        if (null !== $submission->client && $this->rateLimiter instanceof SubmissionRateLimiter && !$this->rateLimiter->consume($submission->scope, $submission->client)) {
+        if (null !== $submission->client && $this->rateLimiter instanceof SubmissionRateLimiter && !$this->rateLimiter->consume($submission->scope, $submission->client, $submission->formerClients)) {
             $inspection = $inspection->with(Signal::RateLimited);
         }
 

@@ -13,7 +13,7 @@
 | `Infrastructure\Doctrine\UsedTokensTable` | The table of `DbalUsedTokens`: `NAME`, `NONCE_LENGTH`, `configure()`. |
 | `Infrastructure\Doctrine\UsedTokensSchemaListener` | Adds that table to the schema the ORM generates for its connection. |
 | `Infrastructure\RateLimit\SymfonySubmissionRateLimiter` | The rate limit over a Symfony rate limiter. |
-| `Infrastructure\Http\ClientKey` | The keyed hash of the client's network (IPv4 address, or IPv6 `/64`); `network()` gives that network. |
+| `Infrastructure\Http\ClientKey` | The keyed hash of the client's network (IPv4 address, or IPv6 `/64`); `network()` gives that network; `current()` under the active secret, `former()` under the secrets it replaced. |
 | `Infrastructure\Form\SpamProtectionTypeExtension` | The `spam_protection` option of every form. |
 
 The signals, tokens, timing, proof of work and content rules are `phil/spam-protection`'s, under

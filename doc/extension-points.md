@@ -32,12 +32,13 @@ few submissions through; the other signals and the rate limit still apply to eac
 ```php
 interface SubmissionRateLimiter
 {
-    public function consume(string $scope, string $client): bool;
+    public function consume(string $scope, string $client, array $formerClients = []): bool;
 }
 ```
 
-Counts one submission and answers whether it stays within the limit. The bundle adapts a Symfony rate limiter
-factory (`SymfonySubmissionRateLimiter`), keyed by scope and client.
+Counts one submission and answers whether it stays within the limit. `$formerClients` are the keys the client had under
+`previous_secrets`: they are read, never counted, and what they used adds to what the client used under its key. The
+bundle adapts a Symfony rate limiter factory (`SymfonySubmissionRateLimiter`), keyed by scope and client.
 
 ## The inspector outside forms
 
@@ -53,6 +54,7 @@ $inspection = $inspector->inspect(new Submission(
     solution: $payload['proof'] ?? null,
     texts: [$payload['comment'] ?? ''],
     client: $clientKey->current(),
+    formerClients: $clientKey->former(),
 ));
 
 if ($refusal->refuses($inspection)) {     // $refusal: RefusalPolicy, from the container

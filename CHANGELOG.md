@@ -1,8 +1,31 @@
 # Changelog
 
+[Français](CHANGELOG.fr.md)
+
 All notable changes to `phil/spam-protection-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
+
+## 0.4.0-alpha - 2026-12-11
+
+### Added
+
+- The configuration `previous_secrets`: the secrets `secret` replaced, newest first, seven at most. They still read
+  the tokens signed under them, through `TokenCodec` of `phil/spam-protection` 0.2, so that rotating the secret keeps
+  the forms already rendered; `SubmissionInspector::configured()` takes them as its last argument.
+- `ClientKey` takes the previous secrets after the active one, and `ClientKey::former()` gives the keys the client had
+  under them; `Submission::$formerClients` carries them to the rate limit.
+- With phil/rate-limit-bundle, a held submission is reported to its common channel of abuse as
+  `spam_protection.refused`, with the scope, the signals and the score; the channel names the client by its
+  anonymized network. `SpamProtectionTypeExtension` takes the reporter and the request stack as its last arguments.
+
+### Changed
+
+- `SubmissionRateLimiter::consume()` takes a third parameter, `array $formerClients = []`: a limiter of your own adds
+  it. `SymfonySubmissionRateLimiter` reads each former key with a request of no token and adds what they used to what
+  the new key used: no window lets a client through twice its limit by straddling a rotation of the secret. A
+  submission refused by that sum alone still costs its token under the new key.
+- Reporting to the common channel of abuse needs `phil/rate-limit-bundle` 0.3, the first version with `AbuseReporter`.
 
 ## 0.3.2-alpha - 2026-12-01
 

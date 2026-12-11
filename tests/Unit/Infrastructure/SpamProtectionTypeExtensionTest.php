@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Phil\SpamProtectionBundle\Tests\Unit\Infrastructure;
 
 use DateTimeImmutable;
+use Phil\RateLimitBundle\Application\AbuseReporter;
 use Phil\SpamProtection\Content\ContentRules;
 use Phil\SpamProtection\Inspection\Inspection;
 use Phil\SpamProtection\Inspection\Signal;
@@ -160,6 +161,39 @@ final class SpamProtectionTypeExtensionTest extends TestCase
         self::assertSame([['warning', 'A submission of the form "{scope}" was held for spam: {signals}, a score of {score} for {threshold}.', ['scope' => 'contact', 'signals' => 'too_fast, too_many_links', 'score' => 100, 'threshold' => 100]]], $this->logger->records);
     }
 
+    public function testARefusedSubmissionIsReportedToTheChannelOfAbuse(): void
+    {
+        $abuseLog = new RecordingLogger();
+        $form = $this->contact(['scope' => 'contact-us'], abuse: new AbuseReporter($abuseLog));
+        $form->submit($this->submission($form, ['name' => 'Ada', 'message' => 'Hello'], honeypot: 'filled'));
+
+        self::assertFalse($form->isValid());
+        self::assertSame([['warning', AbuseReporter::MESSAGE, ['kind' => 'spam_protection.refused', 'client' => null, 'route' => 'contact', 'scope' => 'contact-us', 'signals' => 'honeypot_filled, too_fast', 'score' => 200]]], $abuseLog->records);
+    }
+
+    public function testWithoutTheRequestStackTheReportHasNoRoute(): void
+    {
+        $abuseLog = new RecordingLogger();
+        $form = Forms::createFormFactoryBuilder()
+            ->addTypeExtension(new SpamProtectionTypeExtension($this->inspector(), abuse: new AbuseReporter($abuseLog)))
+            ->getFormFactory()
+            ->createNamed('contact', FormType::class, null, ['spam_protection' => true]);
+        $form->submit($this->submission($form, [], honeypot: 'filled'));
+
+        self::assertCount(1, $abuseLog->records);
+        self::assertNull($abuseLog->records[0][2]['route']);
+    }
+
+    public function testAnAcceptedSubmissionIsNotReported(): void
+    {
+        $abuseLog = new RecordingLogger();
+        $form = $this->contact(true, new RefusalPolicy(100, ['too_fast' => 60]), new AbuseReporter($abuseLog));
+        $form->submit($this->submission($form, ['name' => 'Ada', 'message' => 'Hello']));
+
+        self::assertTrue($form->isValid());
+        self::assertSame([], $abuseLog->records);
+    }
+
     public function testAReplayedTokenIsRefusedWhateverTheWeights(): void
     {
         $form = $this->contact(true, new RefusalPolicy(1_000, ['too_fast' => 0]));
@@ -285,6 +319,18 @@ final class SpamProtectionTypeExtensionTest extends TestCase
         self::assertSame([], $this->limiter->counts);
     }
 
+    public function testTheRateLimitReadsTheKeysTheClientHadUnderThePreviousSecrets(): void
+    {
+        $requests = new RequestStack([Request::create('/', server: ['REMOTE_ADDR' => '203.0.113.7'])]);
+        $form = Forms::createFormFactoryBuilder()
+            ->addTypeExtension(new SpamProtectionTypeExtension($this->inspector(), new ClientKey($requests, 'k', 'old')))
+            ->getFormFactory()
+            ->createNamed('contact', FormType::class, null, ['spam_protection' => true]);
+        $form->submit([SpamProtectionTypeExtension::HONEYPOT => '']);
+
+        self::assertSame(['contact|'.new ClientKey($requests, 'old')->current()], $this->limiter->formerRead);
+    }
+
     public function testTheOptionIsABooleanOrAnArray(): void
     {
         $this->expectException(InvalidOptionsException::class);
@@ -297,9 +343,9 @@ final class SpamProtectionTypeExtensionTest extends TestCase
      *
      * @return FormInterface<mixed>
      */
-    private function contact(bool|array $protection, ?RefusalPolicy $refusal = null): FormInterface
+    private function contact(bool|array $protection, ?RefusalPolicy $refusal = null, ?AbuseReporter $abuse = null): FormInterface
     {
-        return $this->factory(refusal: $refusal)->createNamed('contact', FormType::class, null, ['spam_protection' => $protection])
+        return $this->factory(refusal: $refusal, abuse: $abuse)->createNamed('contact', FormType::class, null, ['spam_protection' => $protection])
             ->add('name', TextType::class)
             ->add('message', TextareaType::class);
     }
@@ -331,19 +377,24 @@ final class SpamProtectionTypeExtensionTest extends TestCase
         return $token;
     }
 
-    private function factory(bool $translated = true, ?RefusalPolicy $refusal = null): FormFactoryInterface
+    private function factory(bool $translated = true, ?RefusalPolicy $refusal = null, ?AbuseReporter $abuse = null): FormFactoryInterface
     {
-        $requests = new RequestStack([Request::create('/', server: ['REMOTE_ADDR' => '203.0.113.7'])]);
+        $request = Request::create('/', server: ['REMOTE_ADDR' => '203.0.113.7']);
+        $request->attributes->set('_route', 'contact');
+
+        $requests = new RequestStack([$request]);
 
         $translator = new Translator('fr');
         $translator->addLoader('array', new ArrayLoader());
         $translator->addResource('array', ['phil_spam_protection.rejected' => 'Cet envoi n’a pas pu être accepté.'], 'fr', 'phil_spam_protection');
 
-        return Forms::createFormFactoryBuilder()
-            ->addTypeExtension($refusal instanceof RefusalPolicy
-                ? new SpamProtectionTypeExtension($this->inspector(), new ClientKey($requests, 'k'), $translated ? $translator : null, $this->logger, $refusal)
-                : new SpamProtectionTypeExtension($this->inspector(), new ClientKey($requests, 'k'), $translated ? $translator : null, $this->logger))
-            ->getFormFactory();
+        $extension = match (true) {
+            $abuse instanceof AbuseReporter => new SpamProtectionTypeExtension($this->inspector(), new ClientKey($requests, 'k'), $translator, $this->logger, $refusal ?? new RefusalPolicy(), $abuse, $requests),
+            $refusal instanceof RefusalPolicy => new SpamProtectionTypeExtension($this->inspector(), new ClientKey($requests, 'k'), $translated ? $translator : null, $this->logger, $refusal),
+            default => new SpamProtectionTypeExtension($this->inspector(), new ClientKey($requests, 'k'), $translated ? $translator : null, $this->logger),
+        };
+
+        return Forms::createFormFactoryBuilder()->addTypeExtension($extension)->getFormFactory();
     }
 
     private function inspector(): SubmissionInspector

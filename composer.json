@@ -26,7 +26,7 @@
         "ext-sodium": "*",
         "phil/bot-detection-bundle": "^0.1@dev",
         "phil/rate-limit": "^0.1.1@dev",
-        "phil/spam-protection": "^0.1.2@dev",
+        "phil/spam-protection": "^0.2@dev",
         "psr/cache": "^3.0",
         "psr/clock": "^1.0",
         "psr/log": "^3.0",
@@ -42,7 +42,9 @@
         "ext-pdo_sqlite": "*",
         "doctrine/dbal": "^4.6",
         "doctrine/orm": "^3.8",
+        "phil/rate-limit-bundle": "^0.3@dev",
         "phpunit/phpunit": "^13.4",
+        "roave/security-advisories": "dev-latest",
         "symfony/cache": "^8.2",
         "symfony/clock": "^8.2",
         "symfony/console": "^8.2",
@@ -58,6 +60,7 @@
     },
     "suggest": {
         "doctrine/dbal": "To keep the used tokens in a table, single-use atomically",
+        "phil/rate-limit-bundle": "To report each refused submission to the common channel of abuse, its client as its network",
         "symfony/lock": "To keep the used tokens in a cache pool, single-use atomically under a lock",
         "symfony/rate-limiter": "To limit the submissions of one client to one form"
     },

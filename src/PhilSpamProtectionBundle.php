@@ -6,7 +6,9 @@ namespace Phil\SpamProtectionBundle;
 
 use Override;
 use Phil\RateLimit\RateLimitGuard;
+use Phil\RateLimitBundle\Application\AbuseReporter;
 use Phil\SpamProtection\Inspection\Signal;
+use Phil\SpamProtection\Token\TokenCodec;
 use Phil\SpamProtectionBundle\Application\RefusalPolicy;
 use Phil\SpamProtectionBundle\Application\SubmissionInspector;
 use Phil\SpamProtectionBundle\Application\UsedTokens;
@@ -32,6 +34,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  * ```yaml
  * phil_spam_protection:
  *     secret: '%kernel.secret%'
+ *     previous_secrets: []    # the secrets it replaced, newest first, until the forms they signed are stale
  *     timing: { minimum: 3, maximum: 3600 }
  *     proof_of_work: 12
  *     content: { maximum_length: 20000, maximum_links: 3, forbidden_terms: [], detect_gibberish: true }
@@ -58,6 +61,14 @@ final class PhilSpamProtectionBundle extends AbstractBundle
                     ->info('The secret that signs the tokens and keys the client hash; 16 bytes or more.')
                     ->defaultValue('%kernel.secret%')
                     ->cannotBeEmpty()
+                ->end()
+                ->arrayNode('previous_secrets')
+                    ->info(\sprintf('The secrets "secret" replaced, newest first: they still read the tokens signed under them and find the counts of the rate limit kept under them. Drop one once the forms it signed are stale ("timing.maximum"); %d at most.', TokenCodec::MAX_SECRETS - 1))
+                    ->scalarPrototype()->cannotBeEmpty()->end()
+                    ->validate()
+                        ->ifTrue(static fn (array $secrets): bool => \count($secrets) >= TokenCodec::MAX_SECRETS)
+                        ->thenInvalid(\sprintf('At most %d previous secrets read the tokens: drop the oldest; %%s given.', TokenCodec::MAX_SECRETS - 1))
+                    ->end()
                 ->end()
                 ->arrayNode('timing')
                     ->addDefaultsIfNotSet()
@@ -198,7 +209,7 @@ final class PhilSpamProtectionBundle extends AbstractBundle
     #[Override]
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
-        /** @var array{secret: string, timing: array{minimum: int, maximum: int}, proof_of_work: int, content: array{maximum_length: ?int, maximum_links: ?int, forbidden_terms: list<string>, detect_gibberish: bool}, cache_pool: string, used_tokens: array{connection: ?string, lock_factory: ?string}, rate_limiter: ?string, single_server: bool, refusal: array{threshold: int, weights: array<string, int>}} $config */
+        /** @var array{secret: string, previous_secrets: list<string>, timing: array{minimum: int, maximum: int}, proof_of_work: int, content: array{maximum_length: ?int, maximum_links: ?int, forbidden_terms: list<string>, detect_gibberish: bool}, cache_pool: string, used_tokens: array{connection: ?string, lock_factory: ?string}, rate_limiter: ?string, single_server: bool, refusal: array{threshold: int, weights: array<string, int>}} $config */
         $services = $container->services();
         $connection = $config['used_tokens']['connection'];
         self::assertConcurrencySafeStore($builder, $config['used_tokens']);
@@ -238,11 +249,12 @@ final class PhilSpamProtectionBundle extends AbstractBundle
                 $config['content']['detect_gibberish'],
                 $rateLimiter,
                 $config['content']['maximum_length'],
+                $config['previous_secrets'],
             ]);
 
         $services->set(RefusalPolicy::class)->args([$config['refusal']['threshold'], $config['refusal']['weights']]);
 
-        $services->set(ClientKey::class)->args([service('request_stack'), $config['secret']]);
+        $services->set(ClientKey::class)->args([service('request_stack'), $config['secret'], ...$config['previous_secrets']]);
 
         $services->set(SpamProtectionTypeExtension::class)
             ->args([
@@ -251,6 +263,9 @@ final class PhilSpamProtectionBundle extends AbstractBundle
                 service('translator')->nullOnInvalid(),
                 service('logger')->nullOnInvalid(),
                 service(RefusalPolicy::class),
+                // Defined by phil/rate-limit-bundle when it is installed and its channel of abuse is on.
+                service(AbuseReporter::class)->nullOnInvalid(),
+                service('request_stack')->nullOnInvalid(),
             ])
             ->tag('form.type_extension')
             ->tag('monolog.logger', ['channel' => 'spam_protection']);

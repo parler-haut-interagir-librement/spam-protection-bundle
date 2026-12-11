@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Phil\SpamProtectionBundle\Tests\Unit;
 
 use Phil\RateLimit\RateLimitGuard;
+use Phil\RateLimitBundle\Application\AbuseReporter;
 use Phil\SpamProtectionBundle\Application\RefusalPolicy;
 use Phil\SpamProtectionBundle\Application\SubmissionInspector;
 use Phil\SpamProtectionBundle\Application\UsedTokens;
@@ -19,10 +20,13 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
+use Symfony\Component\Config\Definition\ArrayNode;
+use Symfony\Component\Config\Definition\BaseNode;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Extension\ConfigurationExtensionInterface;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
@@ -45,13 +49,53 @@ final class PhilSpamProtectionBundleTest extends TestCase
         self::assertSame('clock', (string) $this->reference($inspector->getArgument(1)));
         self::assertSame(UsedTokens::class, (string) $this->reference($inspector->getArgument(2)));
         self::assertSame(CacheUsedTokens::class, (string) $container->getAlias(UsedTokens::class));
-        self::assertSame([3, 3600, 12, 3, [], true, null, 20_000], \array_slice($inspector->getArguments(), 3));
+        self::assertSame([3, 3600, 12, 3, [], true, null, 20_000, []], \array_slice($inspector->getArguments(), 3));
         self::assertSame('cache.app', (string) $this->reference($container->getDefinition(CacheUsedTokens::class)->getArgument(0)));
         self::assertNull($container->getDefinition(CacheUsedTokens::class)->getArgument(1), 'Without a lock factory, the pool claims without a lock, as before.');
         self::assertFalse($container->hasDefinition(DbalUsedTokens::class));
         self::assertFalse($container->hasDefinition(SymfonySubmissionRateLimiter::class));
         self::assertSame('request_stack', (string) $this->reference($container->getDefinition(ClientKey::class)->getArgument(0)));
         self::assertSame('%kernel.secret%', $container->getDefinition(ClientKey::class)->getArgument(1));
+        self::assertCount(2, $container->getDefinition(ClientKey::class)->getArguments(), 'No previous secret by default.');
+    }
+
+    public function testThePreviousSecretsReadTheTokensAndFindTheClientKeys(): void
+    {
+        $container = $this->load(['previous_secrets' => ['a previous secret of 16 bytes', 'the oldest secret of 16 bytes']]);
+
+        self::assertSame(['a previous secret of 16 bytes', 'the oldest secret of 16 bytes'], $container->getDefinition(SubmissionInspector::class)->getArgument(11));
+        self::assertSame(['%kernel.secret%', 'a previous secret of 16 bytes', 'the oldest secret of 16 bytes'], \array_slice($container->getDefinition(ClientKey::class)->getArguments(), 1));
+    }
+
+    public function testSevenPreviousSecretsAtMost(): void
+    {
+        $seven = array_map(static fn (int $n): string => 'previous secret number '.$n, range(1, 7));
+        self::assertSame($seven, $this->load(['previous_secrets' => $seven])->getDefinition(SubmissionInspector::class)->getArgument(11));
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessageIsOrContains('At most 7 previous secrets read the tokens: drop the oldest;');
+
+        $this->load(['previous_secrets' => array_map(static fn (int $n): string => 'previous secret number '.$n, range(1, 8))]);
+    }
+
+    public function testThePreviousSecretsSayHowManyAreAccepted(): void
+    {
+        $container = new ContainerBuilder();
+        $extension = new PhilSpamProtectionBundle()->getContainerExtension();
+        self::assertInstanceOf(ConfigurationExtensionInterface::class, $extension);
+        $tree = $extension->getConfiguration([], $container)?->getConfigTreeBuilder()->buildTree();
+        self::assertInstanceOf(ArrayNode::class, $tree);
+
+        $previous = $tree->getChildren()['previous_secrets'];
+        self::assertInstanceOf(BaseNode::class, $previous);
+        self::assertStringEndsWith('; 7 at most.', (string) $previous->getInfo());
+    }
+
+    public function testAPreviousSecretIsNotEmpty(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+
+        $this->load(['previous_secrets' => ['']]);
     }
 
     public function testTheFormExtensionIsTaggedAndLogsOnItsChannel(): void
@@ -70,6 +114,12 @@ final class PhilSpamProtectionBundleTest extends TestCase
         }
 
         self::assertSame(RefusalPolicy::class, (string) $this->reference($extension->getArgument(4)));
+
+        foreach ([5 => AbuseReporter::class, 6 => 'request_stack'] as $index => $id) {
+            $reference = $this->reference($extension->getArgument($index));
+            self::assertSame($id, (string) $reference);
+            self::assertSame(ContainerInterface::NULL_ON_INVALID_REFERENCE, $reference->getInvalidBehavior());
+        }
     }
 
     public function testByDefaultOneSignalRefusesAlone(): void

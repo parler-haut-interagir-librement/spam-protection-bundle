@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=ba2faa0faaf61045870d5bc1055332122e000d6ecdfcc476d14ea00c081db167 -->
+<!-- phil-dev source-sha256=115734d2460aff118cc7157a882f3170fe20ac2eadb8828e15c398fe4960cb24 -->
 # Configuration
 
 L'alias est `phil_spam_protection`. Chaque clé est facultative.
@@ -8,6 +8,7 @@ L'alias est `phil_spam_protection`. Chaque clé est facultative.
 ```yaml
 phil_spam_protection:
     secret: '%kernel.secret%'
+    previous_secrets: []
     timing: { minimum: 3, maximum: 3600 }
     proof_of_work: 12
     content: { maximum_length: 20000, maximum_links: 3, forbidden_terms: [], detect_gibberish: true }
@@ -19,7 +20,8 @@ phil_spam_protection:
 
 | Clé | Valeur par défaut | Sens |
 |---|---|---|
-| `secret` | `%kernel.secret%` | Signe les jetons et sert de clé à l'empreinte du client ; 16 octets ou plus. Le changer invalide les formulaires déjà rendus. |
+| `secret` | `%kernel.secret%` | Signe les jetons et sert de clé à l'empreinte du client ; 16 octets ou plus. Le changer seul invalide les formulaires déjà rendus : gardez l'ancien dans `previous_secrets` ([Changer de secret](#changer-de-secret)). |
+| `previous_secrets` | `[]` | Les secrets que `secret` a remplacés, du plus récent au plus ancien, sept au plus, chacun de 16 octets ou plus et donné une fois : ils lisent encore les jetons signés sous eux, et la limite de débit retrouve encore les comptes tenus sous eux. |
 | `timing.minimum` | `3` | Les secondes qu'une personne prend au moins pour remplir un formulaire ; un envoi plus rapide lève `too_fast`. 0 le désactive. |
 | `timing.maximum` | `3600` | Les secondes après lesquelles un formulaire rendu est périmé ; un envoi plus tardif lève `token_expired`. Les jetons utilisés sont gardés aussi longtemps. |
 | `proof_of_work` | `12` | Les bits de difficulté de la preuve du navigateur ; de 0 à 24, 0 la désactivant. Gardez-la à 16 ou moins sur les formulaires que des gens remplissent ([Preuve de travail](proof-of-work.md)). |
@@ -42,6 +44,22 @@ framework:
 phil_spam_protection:
     rate_limiter: limiter.forms
 ```
+
+## Changer de secret
+
+Mettez le nouveau secret dans `secret` et l'ancien en tête de `previous_secrets` :
+
+```yaml
+phil_spam_protection:
+    secret: '%env(SPAM_PROTECTION_SECRET)%'
+    previous_secrets: ['%env(SPAM_PROTECTION_PREVIOUS_SECRET)%']
+```
+
+Les nouveaux jetons sont signés sous le nouveau secret, et un formulaire rendu avant le changement revient encore. Ce
+qu'un client a utilisé de sa limite de débit sous l'ancien secret s'additionne à ce qu'il utilise sous le nouveau
+jusqu'à la fin de la fenêtre de cette limite : le limiteur lit l'ancien compte sans y ajouter, et aucune fenêtre ne
+laisse passer deux fois la limite du client. Retirez l'ancien secret une fois `timing.maximum` écoulé et la
+fenêtre du limiteur terminée ; un jeton qu'il a signé est alors refusé comme un jeton forgé.
 
 ## Jetons à usage unique en production
 
@@ -107,5 +125,5 @@ au limiteur un `cache_pool` sur un stockage partagé, ou réglez `single_server:
 | `Infrastructure\RateLimit\SymfonySubmissionRateLimiter` | La limite de débit, seulement quand `rate_limiter` est fixé. |
 | `Application\SubmissionInspector` | Émet et inspecte, construit par `SubmissionInspector::configured()` à partir des valeurs de la configuration ; utilisable hors des formulaires ([Points d'extension](extension-points.md)). |
 | `Application\RefusalPolicy` | Les poids et le seuil de `refusal` : si une inspection refuse un envoi ; `score()`, `refuses()`. |
-| `Infrastructure\Http\ClientKey` | L'empreinte à clé de l'adresse du client de la requête courante. |
-| `Infrastructure\Form\SpamProtectionTypeExtension` | L'option `spam_protection`, étiquetée `form.type_extension` ; journalise sur le canal `spam_protection`. |
+| `Infrastructure\Http\ClientKey` | L'empreinte à clé de l'adresse du client de la requête courante sous `secret`, et sous chacun de `previous_secrets`. |
+| `Infrastructure\Form\SpamProtectionTypeExtension` | L'option `spam_protection`, étiquetée `form.type_extension` ; journalise sur le canal `spam_protection`, et signale un envoi retenu au canal d'abus de phil/rate-limit-bundle quand ce bundle définit son rapporteur. |

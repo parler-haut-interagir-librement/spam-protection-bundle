@@ -5,6 +5,7 @@ The alias is `phil_spam_protection`. Every key is optional.
 ```yaml
 phil_spam_protection:
     secret: '%kernel.secret%'
+    previous_secrets: []
     timing: { minimum: 3, maximum: 3600 }
     proof_of_work: 12
     content: { maximum_length: 20000, maximum_links: 3, forbidden_terms: [], detect_gibberish: true }
@@ -16,7 +17,8 @@ phil_spam_protection:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `secret` | `%kernel.secret%` | Signs the tokens and keys the client hash; 16 bytes or more. Changing it invalidates the forms already rendered. |
+| `secret` | `%kernel.secret%` | Signs the tokens and keys the client hash; 16 bytes or more. Changing it alone invalidates the forms already rendered: keep the old one in `previous_secrets` ([Rotating the secret](#rotating-the-secret)). |
+| `previous_secrets` | `[]` | The secrets `secret` replaced, newest first, seven at most, each of 16 bytes or more and given once: they still read the tokens signed under them, and the rate limit still finds the counts kept under them. |
 | `timing.minimum` | `3` | The seconds a person takes at least to fill a form; a quicker submission raises `too_fast`. 0 turns it off. |
 | `timing.maximum` | `3600` | The seconds after which a rendered form is stale; a later submission raises `token_expired`. Used tokens are kept as long. |
 | `proof_of_work` | `12` | The bits of difficulty of the browser's proof; 0 to 24, 0 turning it off. Keep it at 16 or below on forms people fill ([Proof of work](proof-of-work.md)). |
@@ -41,6 +43,22 @@ framework:
 phil_spam_protection:
     rate_limiter: limiter.forms
 ```
+
+## Rotating the secret
+
+Put the new secret in `secret` and move the old one to the head of `previous_secrets`:
+
+```yaml
+phil_spam_protection:
+    secret: '%env(SPAM_PROTECTION_SECRET)%'
+    previous_secrets: ['%env(SPAM_PROTECTION_PREVIOUS_SECRET)%']
+```
+
+The new tokens are signed under the new secret, and a form rendered before the rotation still comes back. What a
+client used of its rate limit under the old secret adds to what it uses under the new one until that limit's window
+ends: the limiter reads the old count without adding to it, and no window lets the client through twice its limit.
+Drop the old secret once `timing.maximum` has passed and the limiter's window has
+ended; a token it signed is then refused as a forged one is.
 
 ## Single-use tokens in production
 
@@ -104,5 +122,5 @@ set `single_server: true` on a single server.
 | `Infrastructure\RateLimit\SymfonySubmissionRateLimiter` | The rate limit, only when `rate_limiter` is set. |
 | `Application\SubmissionInspector` | Issues and inspects, built by `SubmissionInspector::configured()` from the configuration's values; usable outside forms ([Extension points](extension-points.md)). |
 | `Application\RefusalPolicy` | The weights and the threshold of `refusal`: whether an inspection refuses a submission; `score()`, `refuses()`. |
-| `Infrastructure\Http\ClientKey` | The keyed hash of the current request's client address. |
-| `Infrastructure\Form\SpamProtectionTypeExtension` | The `spam_protection` option, tagged `form.type_extension`; logs on the `spam_protection` channel. |
+| `Infrastructure\Http\ClientKey` | The keyed hash of the current request's client address under `secret`, and under each of `previous_secrets`. |
+| `Infrastructure\Form\SpamProtectionTypeExtension` | The `spam_protection` option, tagged `form.type_extension`; logs on the `spam_protection` channel, and reports a held submission to the channel of abuse of phil/rate-limit-bundle when that bundle defines its reporter. |

@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=65fe169a6f80faab845790cb8ea8ac14eedc1664cdb89c14d739a3182d87a637 -->
+<!-- phil-dev source-sha256=4ed00ecb2df948dc8ab8b9c7495911c4d73cd8af3dd785085b9bf3caad29e14e -->
 # Points d'extension
 
 ## UsedTokens
@@ -35,12 +35,14 @@ chacun. Un stockage à vous implémente `claim()` sur une primitive atomique —
 ```php
 interface SubmissionRateLimiter
 {
-    public function consume(string $scope, string $client): bool;
+    public function consume(string $scope, string $client, array $formerClients = []): bool;
 }
 ```
 
-Compte un envoi et indique s'il reste dans la limite. Le bundle adapte une fabrique de limiteurs de débit de Symfony
-(`SymfonySubmissionRateLimiter`), avec la portée et le client comme clé.
+Compte un envoi et indique s'il reste dans la limite. `$formerClients` sont les clés que le client avait sous
+`previous_secrets` : elles sont lues, jamais comptées, et ce qu'elles ont utilisé s'additionne à ce que le client a
+utilisé sous sa clé. Le bundle adapte une fabrique de limiteurs de débit de Symfony (`SymfonySubmissionRateLimiter`),
+avec la portée et le client comme clé.
 
 ## L'inspecteur hors des formulaires
 
@@ -56,6 +58,7 @@ $inspection = $inspector->inspect(new Submission(
     solution: $payload['proof'] ?? null,
     texts: [$payload['comment'] ?? ''],
     client: $clientKey->current(),
+    formerClients: $clientKey->former(),
 ));
 
 if ($refusal->refuses($inspection)) {     // $refusal: RefusalPolicy, from the container

@@ -44,6 +44,11 @@ The reasons go to the log, on the `spam_protection` channel, at warning level, w
 score and the threshold — never the address, the token or the text. A submission whose signals stay below the
 threshold is accepted, and logged at info level.
 
+With phil/rate-limit-bundle installed and its channel of abuse on, a held submission is also reported there, as
+`spam_protection.refused` with the scope, the signals and the score. The channel names the client by its anonymized
+network, /24 or /48 by default, never its address, and logs one line per client and route each window
+([phil/rate-limit-bundle](https://github.com/parler-haut-interagir-librement/rate-limit-bundle/blob/main/doc/abuse.md)).
+
 A form shown again after its submission — held for spam, or with a field to correct — renders the token issued
 for that request and an empty proof, never the token that was submitted: the submitted token is claimed by the
 inspection, and the proof's challenge on the page is the new token's nonce. A person whose submission is held — a

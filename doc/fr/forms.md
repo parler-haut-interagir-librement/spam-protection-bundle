@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=4e29434e65d35f34548a65630b937cd229b05749dadb8264701c59993c80bfeb -->
+<!-- phil-dev source-sha256=7667312e171b25161e12ece72062547f4704372dae262fe38d64b9595db9385f -->
 # Protéger un formulaire
 
 Tout formulaire accepte l'option `spam_protection` :
@@ -44,6 +44,11 @@ vérification il a ratée lui apprend à la passer. La cause de l'erreur est l'`
 Les raisons vont au journal, sur le canal `spam_protection`, au niveau warning, avec la portée, les signaux, leur
 score et le seuil — jamais l'adresse, le jeton ni le texte. Un envoi dont les signaux restent sous le seuil est
 accepté, et journalisé au niveau info.
+
+Avec phil/rate-limit-bundle installé et son canal d'abus actif, un envoi retenu y est aussi signalé, comme
+`spam_protection.refused` avec la portée, les signaux et le score. Le canal nomme le client par son réseau anonymisé,
+/24 ou /48 par défaut, jamais par son adresse, et journalise une ligne par client et route à chaque fenêtre
+([phil/rate-limit-bundle](https://github.com/parler-haut-interagir-librement/rate-limit-bundle/blob/main/doc/fr/abuse.md)).
 
 Un formulaire réaffiché après son envoi — retenu comme pourriel, ou avec un champ à corriger — affiche le jeton émis
 pour cette requête et une preuve vide, jamais le jeton envoyé. Le jeton envoyé est revendiqué par l'inspection, et le

@@ -84,8 +84,14 @@ final class SubmissionInspectorTest extends TestCase
     {
         $inspector = $this->inspector(proof: 8, content: new ContentRules(0, ['casino']), limit: 0);
         $protection = $inspector->protect('contact');
+        // The challenge is random: one answer in 256 solves it, so the answer is one that does not.
+        $solution = 0;
 
-        $inspection = $inspector->inspect(new Submission('contact', 'https://spam.example', $protection->token, '0', ['casino www.a.example', 'qwrtzpsdfghjkl'], 'client'));
+        while (new ProofOfWork(8)->verify($protection->challenge, (string) $solution)) {
+            ++$solution;
+        }
+
+        $inspection = $inspector->inspect(new Submission('contact', 'https://spam.example', $protection->token, (string) $solution, ['casino www.a.example', 'qwrtzpsdfghjkl'], 'client'));
 
         self::assertSame([
             Signal::HoneypotFilled,
@@ -174,6 +180,42 @@ final class SubmissionInspectorTest extends TestCase
         self::assertFalse($inspector->inspect(new Submission('contact', null, null, null, [], 'a'))->has(Signal::RateLimited));
         self::assertTrue($inspector->inspect(new Submission('contact', null, null, null, [], 'a'))->has(Signal::RateLimited));
         self::assertSame(['contact|a' => 2], $limiter->counts);
+    }
+
+    /**
+     * After a rotation, a form rendered under the secret replaced still comes back, and the rate limit reads the keys
+     * the client had before.
+     */
+    public function testAConfiguredInspectorReadsTheTokensOfThePreviousSecrets(): void
+    {
+        $limiter = new CountingRateLimiter(1);
+        $before = SubmissionInspector::configured(self::SECRET, $this->clock, $this->used, 0, 10, 0, null, [], false)->protect('contact');
+        $rotated = SubmissionInspector::configured('a new secret of sixteen bytes', $this->clock, $this->used, 0, 10, 0, null, [], false, $limiter, null, [self::SECRET]);
+
+        self::assertSame([], $rotated->inspect(new Submission('contact', null, $before->token, null, [], 'new', ['old']))->signals);
+        self::assertSame(['contact|old'], $limiter->formerRead);
+        self::assertNull(new TokenCodec(self::SECRET)->decode($rotated->protect('contact')->token), 'The new tokens are signed under the new secret.');
+        self::assertSame([Signal::TokenForged], SubmissionInspector::configured('a new secret of sixteen bytes', $this->clock, $this->used, 0, 10, 0, null, [], false)->inspect(new Submission('contact', null, $before->token, null))->signals, 'Once the old secret is dropped, its tokens are forged ones.');
+    }
+
+    public function testAFormerKeyOverItsLimitRateLimits(): void
+    {
+        $limiter = new CountingRateLimiter(1);
+        $inspector = $this->inspector(limiter: $limiter);
+        $inspector->inspect(new Submission('contact', null, null, null, [], 'old'));
+
+        self::assertTrue($inspector->inspect(new Submission('contact', null, null, null, [], 'new', ['old']))->has(Signal::RateLimited));
+        self::assertSame(['contact|old' => 1, 'contact|new' => 1], $limiter->counts, 'The former key is read, not counted.');
+    }
+
+    public function testWhatAFormerKeyUsedAddsToTheNewKey(): void
+    {
+        $limiter = new CountingRateLimiter(2);
+        $inspector = $this->inspector(limiter: $limiter);
+        $inspector->inspect(new Submission('contact', null, null, null, [], 'old'));
+
+        self::assertFalse($inspector->inspect(new Submission('contact', null, null, null, [], 'new', ['old']))->has(Signal::RateLimited));
+        self::assertTrue($inspector->inspect(new Submission('contact', null, null, null, [], 'new', ['old']))->has(Signal::RateLimited), 'Two used in all.');
     }
 
     private function inspector(int $proof = 0, ?ContentRules $content = null, ?int $limit = null, ?CountingRateLimiter $limiter = null): SubmissionInspector

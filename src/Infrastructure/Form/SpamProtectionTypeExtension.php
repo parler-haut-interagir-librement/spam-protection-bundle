@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Phil\SpamProtectionBundle\Infrastructure\Form;
 
 use Override;
+use Phil\RateLimitBundle\Application\AbuseReporter;
 use Phil\SpamProtection\Inspection\Signal;
 use Phil\SpamProtectionBundle\Application\RefusalPolicy;
 use Phil\SpamProtectionBundle\Application\Submission;
@@ -21,6 +22,7 @@ use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -40,6 +42,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * submission the `RefusalPolicy` refuses gets one form error, which says nothing of why; the reasons go to the log,
  * with the scope, the score and never the client. A submission whose signals stay below the threshold is accepted, and
  * logged too.
+ *
+ * With phil/rate-limit-bundle, a refused submission is also reported to its common channel of abuse, as
+ * `spam_protection.refused` with the scope, the signals and the score: the channel names the client by its network.
  *
  * **A form shown again after a submission carries a fresh token.** The submitted token is claimed by the
  * inspection, and the proof's challenge is the nonce of the token issued when the form was built for this request;
@@ -61,12 +66,16 @@ final class SpamProtectionTypeExtension extends AbstractTypeExtension
     /** The Stimulus controller that solves the proof, as Symfony UX names it from `assets/package.json`. */
     public const string CONTROLLER = 'phil--spam-protection-bundle--proof-of-work';
 
+    public const string ABUSE_KIND = 'spam_protection.refused';
+
     public function __construct(
         private readonly SubmissionInspector $inspector,
         private readonly ?ClientKey $clientKey = null,
         private readonly ?TranslatorInterface $translator = null,
         private readonly ?LoggerInterface $logger = null,
         private readonly RefusalPolicy $refusal = new RefusalPolicy(),
+        private readonly ?AbuseReporter $abuse = null,
+        private readonly ?RequestStack $requests = null,
     ) {
     }
 
@@ -167,6 +176,7 @@ final class SpamProtectionTypeExtension extends AbstractTypeExtension
             self::text($form, self::PROOF),
             array_filter(array_map(static fn (string $field): ?string => self::text($form, $field), $contentFields), \is_string(...)),
             $this->clientKey?->current(),
+            $this->clientKey?->former() ?? [],
         ));
 
         if (!$inspection->isSpam()) {
@@ -187,6 +197,7 @@ final class SpamProtectionTypeExtension extends AbstractTypeExtension
         }
 
         $this->logger?->warning('A submission of the form "{scope}" was held for spam: {signals}, a score of {score} for {threshold}.', $context);
+        $this->abuse?->report(self::ABUSE_KIND, $this->requests?->getMainRequest(), ['scope' => $scope, 'signals' => $context['signals'], 'score' => $context['score']]);
 
         $template = 'phil_spam_protection.rejected';
         $message = $this->translator?->trans($template, [], 'phil_spam_protection') ?? 'This submission could not be accepted. Please try again.';
