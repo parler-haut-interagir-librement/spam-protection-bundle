@@ -14,9 +14,10 @@ use Phil\SpamProtection\Inspection\Signal;
  * application that finds a signal too strict alone — a fast typist, a message with many links — lowers its weight, and
  * the submission is refused only when other signals join it.
  *
- * **Three signals always weigh the threshold**: a missing token, a forged one and a replayed one. They are certain —
- * the form was not rendered by this server, or its token was already spent — and a lighter replay would let the same
- * token pass twice.
+ * **Four signals always weigh the threshold**: a missing token, a forged one, an expired one and a replayed one. They
+ * are certain — the form was not rendered by this server, or its token was already spent or has outlived the registry
+ * of spent ones — and a lighter weight would let the same token pass twice: an expired token is never claimed, so a
+ * light `token_expired` would accept it again on every submission.
  */
 final readonly class RefusalPolicy
 {
@@ -25,7 +26,7 @@ final readonly class RefusalPolicy
     public const int MAXIMUM_WEIGHT = 1000;
 
     /** The signals that always weigh the threshold. */
-    public const array ALWAYS_REFUSED = [Signal::TokenMissing, Signal::TokenForged, Signal::TokenReplayed];
+    public const array ALWAYS_REFUSED = [Signal::TokenMissing, Signal::TokenForged, Signal::TokenExpired, Signal::TokenReplayed];
 
     /**
      * @param int                $threshold the score that refuses, from 1 to `MAXIMUM_WEIGHT`

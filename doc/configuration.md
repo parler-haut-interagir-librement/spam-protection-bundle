@@ -32,7 +32,7 @@ phil_spam_protection:
 | `rate_limiter` | `null` | The service id of a Symfony rate limiter factory — `limiter.contact` for `framework.rate_limiter.contact` —; none by default. In the `prod` environment, its storage must be shared by every web server, or the container build fails. |
 | `single_server` | `false` | Accepts in the `prod` environment a limiter whose storage is local to the server, for an application on one server. |
 | `refusal.threshold` | `100` | The score that refuses a submission, from 1 to 1000 ([Weighted refusals](signals.md#weighted-refusals)). |
-| `refusal.weights` | `{}` | Signal → weight, from 0 to 1000; a signal not listed weighs the threshold, and refuses alone. `token_missing`, `token_forged` and `token_replayed` take no weight: they always refuse. |
+| `refusal.weights` | `{}` | Signal → weight, from 0 to 1000; a signal not listed weighs the threshold, and refuses alone. `token_missing`, `token_forged`, `token_expired` and `token_replayed` take no weight: they always refuse. |
 
 ```yaml
 # a rate limit of 5 submissions per hour, per form and client

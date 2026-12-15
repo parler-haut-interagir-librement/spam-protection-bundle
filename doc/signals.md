@@ -11,7 +11,7 @@ those it finds, in this order.
 | `proof_invalid` | The proof of work is missing or wrong. Checked only on a genuine token. | `proof_of_work` |
 | `too_fast` | Fewer than `timing.minimum` seconds since the form was rendered. | `timing.minimum` |
 | `token_expired` | More than `timing.maximum` seconds since the form was rendered. | `timing.maximum` |
-| `token_replayed` | The token was already submitted. Checked only on a genuine, on-time token. | `cache_pool`, `used_tokens` |
+| `token_replayed` | The token was already submitted. Checked only on a genuine token that has not expired. | `cache_pool`, `used_tokens` |
 | `malformed` | A text is not valid UTF-8, which no browser sends; it is still read for the next four signals, each bad sequence replaced. | — |
 | `too_long` | A text holds more characters than allowed; only that many are read for the next three signals. | `content.maximum_length` |
 | `too_many_links` | A text holds more `http://`, `https://` or `www.` addresses than allowed, each counted once. | `content.maximum_links` |
@@ -19,8 +19,8 @@ those it finds, in this order.
 | `gibberish` | A text has a word of 12 letters or more without a vowel, or 20 letters or more of which fewer than one in eight are vowels (`y` counts). | `content.detect_gibberish` |
 | `rate_limited` | The client submitted the form more often than the limiter allows. | `rate_limiter` |
 
-**A token is claimed only when it is genuine and on time**, so that forged or stale tokens never fill the cache of
-used ones. **The rate limit counts every submission** of a request with a client address, held or not, so that a
+**A token is claimed when it is genuine and has not expired**, sent too fast included, so that forged or stale tokens
+never fill the cache of used ones and a token never passes twice. **The rate limit counts every submission** of a request with a client address, held or not, so that a
 robot cannot reset it by passing the other checks.
 
 ## Weighted refusals
@@ -44,12 +44,15 @@ phil_spam_protection:
 | `too_fast` | 60 | Accepted, logged at the `info` level |
 | `too_fast`, `too_many_links` | 100 | Refused |
 | `honeypot_filled` | 100 | Refused: a signal not listed weighs the threshold |
+| `token_expired` | 100 | Refused, whatever the weights |
 | `token_replayed` | 100 | Refused, whatever the weights |
 
 - **A signal not listed weighs the threshold**, so that the configuration only ever lightens the signals it names.
-- **`token_missing`, `token_forged` and `token_replayed` always weigh the threshold**, and the configuration refuses a
-  weight for them: they are certain, and a lighter replay would let one token pass twice, which the atomic store of
-  used tokens exists to prevent ([Single-use tokens in production](configuration.md#single-use-tokens-in-production)).
+- **`token_missing`, `token_forged`, `token_expired` and `token_replayed` always weigh the threshold**, and the
+  configuration refuses a weight for them: they are certain, and a lighter replay would let one token pass twice,
+  which the atomic store of used tokens exists to prevent
+  ([Single-use tokens in production](configuration.md#single-use-tokens-in-production)). An expired token is no longer
+  in that store: a lighter `token_expired` would accept it again on every submission.
 - **Each signal counts once**, however many texts raise it.
 - A weight of 0 keeps a signal in the log without letting it refuse; the threshold and the weights are bounded from 1,
   and from 0, to 1000.

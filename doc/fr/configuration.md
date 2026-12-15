@@ -1,9 +1,9 @@
-<!-- phil-dev source-sha256=115734d2460aff118cc7157a882f3170fe20ac2eadb8828e15c398fe4960cb24 -->
+<!-- phil-dev source-sha256=348ca34ee83c94661f476f9fc0e6562c17aff29edff3c56cf64c3eee51a419c0 -->
 # Configuration
 
 L'alias est `phil_spam_protection`. Chaque clé est facultative.
 | `refusal.threshold` | `100` | Le score qui refuse un envoi, de 1 à 1000 ([Refus pondérés](signals.md#refus-pondérés)). |
-| `refusal.weights` | `{}` | Signal → poids, de 0 à 1000 ; un signal non listé pèse le seuil, et refuse seul. `token_missing`, `token_forged` et `token_replayed` n'acceptent aucun poids : ils refusent toujours. |
+| `refusal.weights` | `{}` | Signal → poids, de 0 à 1000 ; un signal non listé pèse le seuil, et refuse seul. `token_missing`, `token_forged`, `token_expired` et `token_replayed` n'acceptent aucun poids : ils refusent toujours. |
 
 ```yaml
 phil_spam_protection:

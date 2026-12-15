@@ -51,13 +51,14 @@ final class RefusalPolicyTest extends TestCase
 
     #[TestWith([Signal::TokenMissing])]
     #[TestWith([Signal::TokenForged])]
+    #[TestWith([Signal::TokenExpired])]
     #[TestWith([Signal::TokenReplayed])]
     public function testTheCertainSignalsAlwaysWeighTheThreshold(Signal $signal): void
     {
         self::assertContains($signal, RefusalPolicy::ALWAYS_REFUSED);
         self::assertSame(1_000, new RefusalPolicy(1_000)->weightOf($signal));
         self::assertTrue(new RefusalPolicy(1_000, ['too_fast' => 0])->refuses(Inspection::clean()->with($signal)));
-        self::assertCount(3, RefusalPolicy::ALWAYS_REFUSED);
+        self::assertCount(4, RefusalPolicy::ALWAYS_REFUSED);
     }
 
     public function testACertainSignalTakesNoWeight(): void
@@ -66,6 +67,15 @@ final class RefusalPolicyTest extends TestCase
         $this->expectExceptionMessageIsOrContains('The signal "token_replayed" always refuses: its weight is not configured.');
 
         new RefusalPolicy(100, ['token_replayed' => 0]);
+    }
+
+    public function testAnExpiredTokenTakesNoWeight(): void
+    {
+        // An expired token is never claimed: weighed lightly, the same token would pass on every submission.
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIsOrContains('The signal "token_expired" always refuses: its weight is not configured.');
+
+        new RefusalPolicy(100, ['token_expired' => 0]);
     }
 
     public function testAnUnknownSignalIsRefused(): void

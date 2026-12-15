@@ -18,9 +18,9 @@ use SensitiveParameter;
  * Issues the protection of a form when it is rendered, and inspects the submission that comes back.
  *
  * The inspection raises every signal it finds rather than stopping at the first, so that a log tells why a
- * submission was held. The token is claimed — made single-use — only when it is genuine and on time, so that a
- * forged or stale token never fills the registry of used ones; the rate limit counts every submission that carries
- * a client key.
+ * submission was held. The token is claimed — made single-use — when it is genuine and not expired, so that a forged
+ * or stale token never fills the registry of used ones; the rate limit counts every submission that carries a client
+ * key.
  */
 final readonly class SubmissionInspector
 {
@@ -123,8 +123,13 @@ final readonly class SubmissionInspector
 
         $timing = $this->timing->check($token->issuedAt, $this->now());
 
-        if ($timing instanceof Signal) {
+        if (Signal::TokenExpired === $timing) {
             return [...$signals, $timing];
+        }
+
+        // A token sent too fast is claimed too: a lighter `too_fast` would otherwise accept it again and again.
+        if ($timing instanceof Signal) {
+            $signals[] = $timing;
         }
 
         if (!$this->usedTokens->claim($token->nonce, $this->timing->maximum)) {

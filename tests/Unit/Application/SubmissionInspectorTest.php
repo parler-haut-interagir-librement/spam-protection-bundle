@@ -102,7 +102,22 @@ final class SubmissionInspectorTest extends TestCase
             Signal::Gibberish,
             Signal::RateLimited,
         ], $inspection->signals);
-        self::assertSame([], $this->used->claimed);
+        self::assertSame([$protection->challenge => 3600], $this->used->claimed);
+    }
+
+    public function testATokenSentTooFastIsClaimed(): void
+    {
+        $inspector = $this->inspector();
+        $protection = $inspector->protect('contact');
+        $submission = new Submission('contact', null, $protection->token, null);
+
+        self::assertSame([Signal::TooFast], $inspector->inspect($submission)->signals);
+        self::assertSame([$protection->challenge => 3600], $this->used->claimed);
+        self::assertSame([Signal::TooFast, Signal::TokenReplayed], $inspector->inspect($submission)->signals, 'A lighter too_fast would otherwise accept the same token again.');
+
+        $this->clock->sleep(5);
+
+        self::assertSame([Signal::TokenReplayed], $inspector->inspect($submission)->signals);
     }
 
     public function testAMissingOrForgedTokenRaisesOneSignal(): void
@@ -124,6 +139,11 @@ final class SubmissionInspectorTest extends TestCase
 
         self::assertSame([Signal::TokenExpired], $inspector->inspect(new Submission('contact', null, $protection->token, null))->signals);
         self::assertSame([], $this->used->claimed);
+
+        $proven = $this->inspector(proof: 24)->protect('contact');
+        $this->clock->sleep(3601);
+
+        self::assertSame([Signal::ProofInvalid, Signal::TokenExpired], $this->inspector(proof: 24)->inspect(new Submission('contact', null, $proven->token, null))->signals);
     }
 
     public function testATokenIsUsedOnce(): void

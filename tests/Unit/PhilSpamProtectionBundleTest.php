@@ -137,7 +137,7 @@ final class PhilSpamProtectionBundleTest extends TestCase
     public function testACertainSignalTakesNoWeightInTheConfiguration(): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessageIsOrContains('The signals that take a weight are "honeypot_filled", "token_expired", "too_fast", "proof_invalid", "malformed", "too_long", "too_many_links", "forbidden_term", "gibberish", "rate_limited"; "token_replayed" given.');
+        $this->expectExceptionMessageIsOrContains('The signals that take a weight are "honeypot_filled", "too_fast", "proof_invalid", "malformed", "too_long", "too_many_links", "forbidden_term", "gibberish", "rate_limited"; "token_replayed" given.');
 
         $this->load(['refusal' => ['weights' => ['too_fast' => 1, 'token_replayed' => 0]]]);
     }
@@ -152,7 +152,7 @@ final class PhilSpamProtectionBundleTest extends TestCase
 
     public function testTheWeighableSignalsAreAllButTheCertainOnes(): void
     {
-        self::assertSame(['honeypot_filled', 'token_expired', 'too_fast', 'proof_invalid', 'malformed', 'too_long', 'too_many_links', 'forbidden_term', 'gibberish', 'rate_limited'], PhilSpamProtectionBundle::weighableSignals());
+        self::assertSame(['honeypot_filled', 'too_fast', 'proof_invalid', 'malformed', 'too_long', 'too_many_links', 'forbidden_term', 'gibberish', 'rate_limited'], PhilSpamProtectionBundle::weighableSignals());
     }
 
     public function testTheRefusalIsBounded(): void
