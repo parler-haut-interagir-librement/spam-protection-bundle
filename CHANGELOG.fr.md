@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=f323a6afbaf19a0484cba2d09e4868e4c667e5afdf4e671598509057b5fd2499 -->
+<!-- phil-dev source-sha256=21833ae7975813d09bd8bc1ffdc50e757675ed150b876257b2199ead9e2b88cc -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,16 @@
 Tous les changements notables de `phil/spam-protection-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.4.2-alpha - 2026-12-16
+
+### Sécurité
+
+- Exige `symfony/form` et `symfony/http-foundation` en 8.2.2 : les versions de sécurité de Symfony du 2026-12-16
+  corrigent les avis sur les versions antérieures, qui ne sont plus acceptées. Les avis corrigés : `symfony/form`
+  `CVE-2026-151734` et `CVE-2026-149616` ; `symfony/http-foundation` `CVE-2026-149603` (élevé), `CVE-2026-149628`
+  (élevé), `CVE-2026-151726` (élevé), `CVE-2026-149601`, `CVE-2026-149602`, `CVE-2026-149622`, `CVE-2026-151222` et
+  `CVE-2026-150267`.
 
 ## 0.4.1-alpha - 2026-12-15
 

@@ -6,6 +6,16 @@ All notable changes to `phil/spam-protection-bundle` will be documented in this 
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.4.2-alpha - 2026-12-16
+
+### Security
+
+- Requires `symfony/form` and `symfony/http-foundation` 8.2.2: the security releases of Symfony of 2026-12-16 fix the
+  advisories on the earlier versions, which are no longer accepted. The advisories fixed: `symfony/form`
+  `CVE-2026-151734` and `CVE-2026-149616`; `symfony/http-foundation` `CVE-2026-149603` (high), `CVE-2026-149628` (high),
+  `CVE-2026-151726` (high), `CVE-2026-149601`, `CVE-2026-149602`, `CVE-2026-149622`, `CVE-2026-151222` and
+  `CVE-2026-150267`.
+
 ## 0.4.1-alpha - 2026-12-15
 
 ### Security
