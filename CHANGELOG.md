@@ -6,6 +6,12 @@ All notable changes to `phil/spam-protection-bundle` will be documented in this 
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.4.3-alpha - 2026-12-22
+
+### Security
+
+- Requires `phil/rate-limit` 0.1.3-alpha, its latest security release; earlier versions are no longer accepted.
+
 ## 0.4.2-alpha - 2026-12-16
 
 ### Security

@@ -49,7 +49,7 @@ final readonly class DbalUsedTokens implements UsedTokens
         try {
             return 0 < $this->connection->executeStatement(
                 self::insertion($this->connection->getDatabasePlatform()),
-                [$nonce, $now->modify(\sprintf('%+d seconds', $ttl))],
+                [$nonce, $now->setTimestamp($now->getTimestamp() + $ttl)],
                 [Types::STRING, Types::DATETIME_IMMUTABLE],
             );
         } catch (UniqueConstraintViolationException) {

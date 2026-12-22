@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=52fa9589133608c18bd043daad41b0f268344ffbbc4ee99cc0676f819d7123f1 -->
+<!-- phil-dev source-sha256=9e7ea38888eedb8ae5135856bc9d7b4673a6464abbfc4178741fac0079bccbf7 -->
 # phil/spam-protection-bundle
 
 **Tenez le pourriel hors de vos formulaires Symfony sans captcha, sans tiers et sans identifiant.**
@@ -59,7 +59,7 @@ Avec StimulusBundle, le contrôleur de preuve de travail est trouvé grâce au `
 ## Prérequis
 
 PHP 8.5 ou plus récent avec `ext-sodium`, `phil/spam-protection`, `phil/bot-detection-bundle`, ainsi que les
-composants form, HTTP foundation et translation contracts de Symfony 8.2 ; un pool de cache PSR-6 et une horloge
+composants form, HTTP foundation et translation contracts de Symfony 8.2.2 ; un pool de cache PSR-6 et une horloge
 PSR-20. Facultatif : `symfony/rate-limiter` ; `doctrine/dbal` ou `symfony/lock`, pour des jetons à usage unique gardés
 de façon atomique ; `phil/rate-limit-bundle`, pour son canal d'abus. Dans le navigateur : Stimulus 3, par StimulusBundle.
 
