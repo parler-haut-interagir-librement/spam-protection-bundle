@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=d618d1615c1fa127c09df6867d62fc1b054a1dfa85b5909b3d6a427e1fc7da74 -->
+<!-- phil-dev source-sha256=bfef375f06cdce951c685e0e1fb559e558888866a33d142b6518d7611a0721a3 -->
 # Installation
 
 ## Prérequis
@@ -49,7 +49,8 @@ Voir [Jetons à usage unique en production](configuration.md#jetons-à-usage-uni
 
 La preuve de travail est résolue dans le navigateur par un contrôleur Stimulus fourni avec le bundle, déclaré dans
 `assets/package.json` comme les bundles Symfony UX déclarent les leurs. Avec StimulusBundle et AssetMapper ou Webpack
-Encore, il est trouvé comme n'importe quel contrôleur UX :
+Encore, il est trouvé comme n'importe quel contrôleur UX. Symfony Flex l'ajoute à `assets/controllers.json`, et avec
+AssetMapper le bundle déclare lui-même son dossier `assets/src` : il n'y a aucun chemin à ajouter.
 
 ```sh
 composer require symfony/stimulus-bundle

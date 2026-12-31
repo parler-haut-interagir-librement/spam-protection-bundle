@@ -46,6 +46,9 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  */
 final class PhilSpamProtectionBundle extends AbstractBundle
 {
+    /** The Stimulus controller, under the name Symfony UX gives the controllers of a package. */
+    public const string CONTROLLERS_DIR = __DIR__.'/../assets/src';
+
     /** The refusal of the cache pool alone as the store of used tokens, in the prod environment. */
     public const string UNSAFE_STORE = 'phil_spam_protection.used_tokens: in the prod environment, the used tokens need a store that is safe under concurrent submissions. Set "used_tokens.connection" to a Doctrine connection, such as "default", or "used_tokens.lock_factory" to a lock factory on a store every web server shares, such as "lock.factory". The cache pool alone, in memory or in files, lets two submissions of one token both pass: it is accepted outside production only.';
 
@@ -181,6 +184,14 @@ final class PhilSpamProtectionBundle extends AbstractBundle
     public function build(ContainerBuilder $container): void
     {
         $container->addCompilerPass(new RateLimitGuard());
+    }
+
+    #[Override]
+    public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void
+    {
+        if ($builder->hasExtension('asset_mapper')) {
+            $container->extension('asset_mapper', ['paths' => [self::CONTROLLERS_DIR => '@phil/spam-protection-bundle']]);
+        }
     }
 
     /**

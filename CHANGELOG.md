@@ -6,6 +6,17 @@ All notable changes to `phil/spam-protection-bundle` will be documented in this 
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.4.5-alpha - 2026-12-31
+
+### Fixed
+
+- Symfony Flex no longer removes the proof-of-work controller from `assets/controllers.json` when another package is
+  installed: the package has the keyword `symfony-ux`, by which Flex knows the packages with controllers. If yours is
+  gone, forms with a proof of work are held: put the entry back as in
+  [the installation](doc/installation.md#the-stimulus-controller).
+- With AssetMapper, the bundle maps its own `assets/src` as `@phil/spam-protection-bundle`: an application that added the
+  path itself can remove it.
+
 ## 0.4.4-alpha - 2026-12-26
 
 ### Changed

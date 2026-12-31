@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=060ef252897bd6900ebc600f38c22bce4ce095ea6c1b8621a8f9b94cf55eb5ea -->
+<!-- phil-dev source-sha256=8b68b3d87a66d3d3168b7a61236ab1f7287b64f2863418009c06525ce9cfa47c -->
 # Tests
 
 ## Les tests du bundle
@@ -7,9 +7,10 @@
 tableau, un limiteur de débit en mémoire et une pile de requêtes ; l'extension de formulaire par une fabrique de
 formulaires ; la configuration du bundle sur un `ContainerBuilder`, `Verdicts` et `RefusalPolicy` — des signaux qui
 s'additionnent jusqu'au seuil, ceux qui restent dessous acceptés et journalisés, les signaux certains refusés quels que
-soient les poids. Les signaux eux-mêmes sont testés dans `phil/spam-protection`. `tests/Functional` rend et envoie un formulaire de contact dans un noyau à lui, comme une
-personne — preuve résolue — et comme des robots. `tests/js` exécute le contrôleur Stimulus et son calcul sous
-l'exécuteur de tests de Node, Stimulus étant résolu en *stub* par `tests/js/register.mjs`.
+soient les poids. Les signaux eux-mêmes sont testés dans `phil/spam-protection`. `tests/Functional` rend et envoie un
+formulaire de contact dans un noyau à lui, comme une personne — preuve résolue — et comme des robots, et sert le
+contrôleur Stimulus par AssetMapper. `tests/js` exécute le contrôleur Stimulus et son calcul sous l'exécuteur de tests
+de Node, Stimulus étant résolu en *stub* par `tests/js/register.mjs`.
 
 ```sh
 vendor/bin/phpunit packages/spam-protection-bundle/tests

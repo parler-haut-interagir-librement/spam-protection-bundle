@@ -48,7 +48,8 @@ See [Single-use tokens in production](configuration.md#single-use-tokens-in-prod
 
 The proof of work is solved in the browser by a Stimulus controller the bundle ships, declared in
 `assets/package.json` as Symfony UX bundles declare theirs. With StimulusBundle and AssetMapper or Webpack Encore,
-it is found like any UX controller:
+it is found like any UX controller. Symfony Flex adds it to `assets/controllers.json`, and with AssetMapper the bundle maps
+its own `assets/src`: there is no path to add.
 
 ```sh
 composer require symfony/stimulus-bundle

@@ -9,7 +9,9 @@
         "form",
         "symfony",
         "proof-of-work",
-        "privacy"
+        "privacy",
+        "stimulus",
+        "symfony-ux"
     ],
     "authors": [
         {
@@ -45,6 +47,7 @@
         "phil/rate-limit-bundle": "^0.3.3@dev || ^0.4@dev",
         "phpunit/phpunit": "^13.4",
         "roave/security-advisories": "dev-latest",
+        "symfony/asset-mapper": "^8.2",
         "symfony/cache": "^8.2.2",
         "symfony/clock": "^8.2",
         "symfony/console": "^8.2",
@@ -61,6 +64,7 @@
     "suggest": {
         "doctrine/dbal": "To keep the used tokens in a table, single-use atomically",
         "phil/rate-limit-bundle": "To report each refused submission to the common channel of abuse, its client as its network",
+        "symfony/asset-mapper": "To serve the Stimulus controller of the proof of work without a build step",
         "symfony/lock": "To keep the used tokens in a cache pool, single-use atomically under a lock",
         "symfony/rate-limiter": "To limit the submissions of one client to one form"
     },

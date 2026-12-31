@@ -18,6 +18,7 @@ use Phil\SpamProtectionBundle\Infrastructure\RateLimit\SymfonySubmissionRateLimi
 use Phil\SpamProtectionBundle\PhilSpamProtectionBundle;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\AssetMapper\AssetMapperBundle;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
 use Symfony\Component\Config\Definition\ArrayNode;
@@ -27,6 +28,7 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Extension\ConfigurationExtensionInterface;
+use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
@@ -360,6 +362,39 @@ final class PhilSpamProtectionBundleTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
 
         $this->load(['secret' => '']);
+    }
+
+    /**
+     * Without the keyword, Symfony Flex takes the package for one without controllers, and removes its own from the
+     * application's `controllers.json` at the next `composer require`.
+     */
+    public function testThePackageIsDeclaredToFlexWithItsControllers(): void
+    {
+        $package = \dirname(__DIR__, 2);
+        $composer = json_decode((string) file_get_contents($package.'/composer.json'), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($composer);
+        self::assertIsArray($composer['keywords']);
+
+        self::assertContains('symfony-ux', $composer['keywords']);
+        self::assertFileExists($package.'/assets/package.json');
+    }
+
+    public function testTheControllerIsMappedOnlyWithAssetMapper(): void
+    {
+        $extension = new PhilSpamProtectionBundle()->getContainerExtension();
+        self::assertInstanceOf(PrependExtensionInterface::class, $extension);
+
+        $without = new ContainerBuilder();
+        $extension->prepend($without);
+        self::assertSame([], $without->getExtensionConfig('asset_mapper'));
+
+        $assetMapper = new AssetMapperBundle()->getContainerExtension();
+        self::assertNotNull($assetMapper);
+        $with = new ContainerBuilder();
+        $with->registerExtension($assetMapper);
+
+        $extension->prepend($with);
+        self::assertSame([['paths' => [PhilSpamProtectionBundle::CONTROLLERS_DIR => '@phil/spam-protection-bundle']]], $with->getExtensionConfig('asset_mapper'));
     }
 
     private function reference(mixed $argument): Reference
